@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<!-- Interactive board of the reference-data pipeline (docs/architecture.md §5). One file, no
+     build and no network: open it in a browser. Update ITEMS and EDGES when a table changes.
+     Layout inspired by the Databricks Reference Architecture boards; no code or artwork from them. -->
+<html lang="en"><head><meta charset="utf-8"><title>FlatCheck data architecture</title>
+<meta name="claude:search" content="Interactive architecture board of the FlatCheck reference-data pipeline: New Zealand open data flows through a Databricks platform with bronze, silver and gold tables to Postgres and the website. Select any box for its details in a side panel, zoom into a box, or open the lineage view to trace a table. Laid out like a Databricks reference architecture board.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f6f8,#0c1015);--card:light-dark(#fff,#181e26);--ink:light-dark(#1b1f24,#e7edf3);--mut:light-dark(#59636e,#a6b2be);--line:light-dark(#dfe4ea,#303844);--red:#d92d1c;--redt:light-dark(#b9261a,#ff8f80);--flow:light-dark(#69737f,#93a0ae);--scrim:rgba(16,24,40,.35)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+.green{--l:light-dark(#2f8a51,#67c98b);--h:#397c54;--b:light-dark(#effaf3,#12241a);--t:light-dark(#286c43,#9be3b5)}
+.teal{--l:light-dark(#2f858b,#66c4ca);--h:#387a7f;--b:light-dark(#eefafb,#122325);--t:light-dark(#286d72,#98dde2)}
+.blue{--l:light-dark(#345590,#7698d6);--h:#3e5685;--b:light-dark(#eff3fb,#131a27);--t:light-dark(#2f4a7c,#a0b9e8)}
+.violet{--l:light-dark(#5c3690,#9c74d3);--h:#5d4085;--b:light-dark(#f4effb,#1b1427);--t:light-dark(#50307b,#bfa1e8)}
+.plum{--l:light-dark(#8f3575,#d070b3);--h:#854071;--b:light-dark(#fbeff7,#261421);--t:light-dark(#7b3065,#e79dd0)}
+.coral{--l:light-dark(#e3b9b1,#6a453c);--h:#854d40;--b:light-dark(#fcf1ef,#271815);--t:light-dark(#7c3e30,#e8ab9d)}
+.amber{--l:light-dark(#8e6e35,#d0ad6e);--h:#856b40;--b:light-dark(#fcf7ef,#262013);--t:light-dark(#755b2d,#e7cb9b)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0;text-align:left}
+button:focus-visible{outline:3px solid var(--red);outline-offset:1px}
+svg.i{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+/* top bar */
+nav{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:6px 14px;background:var(--card);border-bottom:1px solid var(--line);z-index:6}
+nav h1{font-size:18px;margin:0;letter-spacing:-.02em;display:flex;gap:8px;align-items:center}
+nav h1 svg{color:var(--red);font-size:22px}
+.seg{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg button,.ib{min-height:34px;padding:0 13px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px;color:var(--mut)}
+.seg [aria-pressed=true]{background:#7d6239;color:#fff}
+.view [aria-pressed=true]{background:var(--redt);color:light-dark(#fff,#1b1f24)}
+.ib{border:1px solid var(--line);border-radius:7px}.ib[aria-pressed=true]{color:var(--redt);border-color:var(--redt)}
+.sp{flex:1}
+/* stage */
+#wrap{flex:1;display:flex;min-height:0;position:relative}
+#main{flex:1;position:relative;overflow:auto}
+#size{position:relative;margin:auto;overflow:hidden}
+#stage,#lin{position:absolute;left:0;top:0;transform-origin:0 0}
+#stage{width:1512px;height:790px}
+.abs{position:absolute}
+.box{position:absolute;border:2px solid var(--l);border-radius:10px;background:var(--b)}
+.hd{margin:2px;height:29px;border-radius:7px;background:var(--h);color:#fff;font-weight:700;font-size:14px;letter-spacing:.06em;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 30px 0 8px;text-align:center;line-height:1.1}
+.hd.sm{font-size:12.5px}
+.zm{position:absolute;right:7px;top:7px;width:22px;height:22px;border:1px solid #ffffff80;border-radius:5px;display:grid;place-items:center;color:#fff;font-size:12px}
+.band .zm{color:var(--mut);border-color:var(--line);background:var(--card)}
+.grp{padding:5px 9px 0}
+.grp h3,.bh{margin:0 0 3px;font-size:11px;letter-spacing:.07em;color:var(--t);font-weight:700;display:flex;gap:5px;align-items:center;text-transform:uppercase}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:4px}.one{display:grid;gap:4px}
+.t{position:relative;width:100%;min-height:32px;background:var(--card);border:1px solid var(--line);border-left:2px solid var(--l);border-radius:5px;padding:3px 6px;font-size:11.5px;font-weight:600;line-height:1.18;display:flex;align-items:center;gap:6px}
+.t svg{color:var(--l);font-size:12px}
+.t:only-child,.t.w{grid-column:1/-1}
+.t small,.p small{display:block;font-weight:400;font-size:10.5px;color:var(--mut)}
+.t small{display:none}.det .t small{display:block}
+.t.trial,.p.trial{border-style:dashed}
+.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin-top:4px}.trio .t{min-height:27px;font-size:10px;padding:2px 3px}.trio svg{display:none}
+.det #z-con .t{min-height:29px;padding-block:1px}.det #z-con .grp{padding-top:3px}
+.det #z-src .t small,.det #z-ext .t small{display:none}
+.x{display:none!important}.det .x{display:flex!important}
+.row{position:absolute;border:1px solid var(--l);border-radius:8px;background:var(--b);display:flex}
+.lab{width:110px;padding:8px 4px 6px 9px;flex:none}
+.lab b,.colh b{font-size:14px;line-height:1.15;display:flex;gap:6px;align-items:flex-start}.lab svg,.colh svg{color:var(--red);font-size:14px;margin-top:1px}
+.lab>span,.colh>span{font-size:10.5px;line-height:1.3;color:var(--mut);display:block;margin-top:4px}
+.ps{flex:1;display:flex;align-items:center;justify-content:space-around;gap:4px;padding:4px}
+.p{position:relative;display:flex;gap:7px;align-items:center;padding:4px 6px;border:1.5px solid transparent;border-radius:7px;font-size:12.5px;font-weight:650;line-height:1.2}
+.p .ic{width:26px;height:26px;border-radius:6px;background:var(--card);box-shadow:0 1px 3px #10182826;display:grid;place-items:center;color:var(--red);font-size:15px;flex:none}
+.p.trial{border-color:var(--line)}
+.col{flex-direction:column}.col .ps{flex-direction:column;align-items:stretch;justify-content:space-evenly}
+.colh{padding:8px 9px 0}
+.card{border:1px solid var(--l);border-radius:8px;background:#ffffff40;padding:8px 10px;font-size:12px;line-height:1.35}
+:root[data-theme=dark] .card{background:none}
+.card>b{display:flex;justify-content:center;align-items:center;gap:7px;font-size:14px}
+.card>b svg{color:var(--red);font-size:17px}
+.pill{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:3px 9px;font-size:11px;font-weight:700;position:relative;display:inline-flex;gap:5px;align-items:center}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:7px}.steps p{margin:4px 0 0}
+.med{display:flex;align-items:center;justify-content:space-between;flex:1;padding:4px 14px 4px 8px}
+.med>.m{position:relative;display:grid;justify-items:center;gap:1px;padding:4px 12px;border:1.5px solid transparent;border-radius:8px;font-size:11px;font-weight:700;letter-spacing:.06em}
+.med .m svg{font-size:31px;stroke-width:1.5}.med .m small{letter-spacing:0;font-weight:500;font-size:11px;color:var(--mut)}
+.med .ar{flex:1;height:14px}
+.band{display:flex;align-items:stretch;border-left-width:5px}
+.bt{width:150px;flex:none;padding:0 6px 0 10px;font-size:14px;font-weight:700;line-height:1.25;display:flex;flex-direction:column;justify-content:center;gap:3px}
+.bt svg{color:var(--red);font-size:16px}
+.bg{padding:6px 5px;display:flex;flex-direction:column}.bg .r{display:flex;gap:7px;flex:1}
+.bt2{position:relative;flex:1;border:1px solid var(--line);background:var(--card);border-radius:7px;padding:4px 8px;font-size:12px;font-weight:650;line-height:1.2;display:flex;flex-direction:column;justify-content:center;gap:3px}
+.bt2{flex-direction:row;align-items:center;justify-content:flex-start;gap:7px}.bt2 svg{color:var(--l);font-size:14px}
+.plum .bt2:nth-child(3n+1){background:light-dark(#e2f6f5,#17302f)}.plum .bt2:nth-child(3n+2){background:light-dark(#e4eafa,#1c263c)}.plum .bt2:nth-child(3n){background:light-dark(#f8ecd9,#33291a)}
+[data-k]{transition:border-color .12s}
+[data-k]:hover,[data-k].rel{border-color:var(--red)!important;box-shadow:0 0 0 1px var(--red)}
+[data-k].pick{border-color:var(--red)!important;box-shadow:0 0 0 2.5px var(--red)}
+.dot{position:absolute;left:5px;top:-4px;width:8px;height:8px;border-radius:50%;box-shadow:0 0 5px currentColor;background:currentColor}
+.dot.auto{color:#17a45f}.dot.hand{color:#f59e0b}.dot.trial{color:#8b5cf6}
+.nodots .dot,.nodots #key{display:none}
+#key{position:absolute;left:25px;top:44px;font-size:12px;color:var(--mut);display:grid;gap:3px}
+#key span{display:flex;gap:9px;align-items:center}#key .dot{position:static}
+#wires{position:absolute;inset:0;pointer-events:none}
+#wires path{fill:none;stroke-width:2.6}
+/* zoom */
+.zoomed #stage>*{visibility:hidden}.zoomed #stage>.z{visibility:visible}
+#back{position:absolute;left:14px;top:12px;z-index:3;background:var(--redt);color:light-dark(#fff,#1b1f24);border-radius:7px;min-height:38px;padding:0 14px;font-weight:650;display:none;align-items:center;gap:7px}
+.zoomed #back{display:flex}
+/* lineage */
+#lin{display:none;width:1244px;grid-template-columns:172px 188px 158px 198px 186px 200px;column-gap:28px;padding:10px 0}
+.lineage #lin{display:grid}.lineage #stage,.lineage #dets{display:none}
+#lin .z{grid-row:1/10;border-radius:12px;margin-inline:-11px;background:var(--b);border:2px dashed var(--red)}
+#lin .own{grid-row:1;padding:9px 0 0;font-size:13px;font-weight:700;color:var(--redt);z-index:2}
+#lin .head{padding:3px 0 7px;font-size:12.5px;line-height:1.3;color:var(--mut);z-index:2}#lin .head b{display:block;color:var(--ink);font-size:15px}
+#lin .cell{display:flex;flex-direction:column;justify-content:center;gap:7px;padding-block:8px;z-index:2}
+#lin .rule{grid-column:1/-1;border-top:1px dashed var(--line);z-index:1;align-self:start}
+#lin>svg{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+#lin path{fill:none;stroke:var(--flow);stroke-width:1.3;opacity:.65}#lin path.trial{stroke-dasharray:5 4}
+#lin path.on{stroke:var(--red);stroke-width:2.4;opacity:1}#lin path.off{opacity:.12}
+#lin .t{display:block;font-size:13px;min-height:42px;padding:5px 9px;overflow-wrap:anywhere}#lin .t small{display:block;font-size:12px}
+#lin .t.off>*{opacity:.35}
+/* drawer */
+#scrim{position:absolute;inset:0;background:var(--scrim);display:none;z-index:4}
+aside{width:360px;max-width:100%;background:var(--card);border-left:1px solid var(--line);overflow:auto;display:none;flex:none;z-index:5;position:absolute;right:0;top:0;bottom:0;box-shadow:-8px 0 30px #10182830}
+.open aside{display:block}.open:not(.dock) #scrim{display:block}
+.dock aside{display:block;position:relative;box-shadow:none}
+aside header{padding:18px 20px 14px;border-bottom:1px solid var(--line);position:relative}
+aside header p{margin:0;color:var(--redt);font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding-right:90px}
+aside h2{margin:6px 0 0;font-size:21px;line-height:1.2;overflow-wrap:anywhere}aside h2+div{color:var(--mut);margin-top:4px}
+#ctl{position:absolute;right:12px;top:10px;display:flex;gap:6px}#ctl button{width:36px;height:36px;border-radius:7px;background:var(--bg);display:grid;place-items:center;font-size:16px}
+#body{padding:4px 20px 24px}#body h4{margin:18px 0 6px;font-size:12px;letter-spacing:.06em;color:var(--mut);text-transform:uppercase}#body p{margin:0;font-size:15px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{border:1px solid var(--line);background:var(--bg);border-radius:99px;padding:6px 12px;font-size:13px;overflow-wrap:anywhere}.chips button:hover{border-color:var(--red)}
+code{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;overflow-wrap:anywhere}
+.go{margin-top:20px;border:1px solid var(--redt);color:var(--redt);border-radius:7px;min-height:40px;padding:0 14px;font-weight:650}
+#empty{padding:60px 30px;text-align:center;color:var(--mut)}
+@media(max-width:700px){aside{width:100%;top:auto;height:62%;border-left:0;border-radius:14px 14px 0 0}.dock aside{position:absolute}#dockb,.opt{display:none!important}nav h1{width:100%}}
+@media(prefers-reduced-motion:reduce){#wires circle{display:none}[data-k]{transition:none}}
+</style></head><body>
+<nav><h1><svg class="i" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7M6 9.5V20h12V9.5M9.5 14.5l2 2 3.5-4"/></svg>FlatCheck data architecture</h1><span class="sp"></span>
+<div class="seg view" role="group" aria-label="View"><button id="vb" aria-pressed="true">Board</button><button id="vl" aria-pressed="false">Lineage</button></div>
+<div class="seg" id="dets" role="group" aria-label="Detail"><button id="ds" aria-pressed="true">Simplified</button><button id="dd" aria-pressed="false">Detailed</button></div>
+<button class="ib opt" id="hl" aria-pressed="true">Highlights</button>
+<button class="ib" id="th" aria-label="Switch light or dark"><svg class="i" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.500 10.500z"/></svg></button></nav>
+<div id="wrap"><div id="main"><button id="back">← Back</button><div id="size"><div id="stage"></div><div id="lin" class="violet"></div></div></div>
+<div id="scrim"></div><aside aria-live="polite" aria-label="Details"><header><p id="sec"></p><h2 id="ttl"></h2><div id="sub"></div><div id="ctl"><button id="dockb" aria-label="Keep the panel open beside the board"><svg class="i" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM14 5v14"/></svg></button><button id="cls" aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></header><div id="body"></div></aside></div>
+<script>{
+const IC={pin:'M12 21s7-6.500 7-11.500a7 7 0 0 0-14 0C5 14.500 12 21 12 21zM12 12a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5',map:'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14',cash:'M3 7h18v11H3zM12 15a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5M6 10v5M18 10v5',school:'M2 9l10-5 10 5-10 5zM6 11.500V17c3 2.500 9 2.500 12 0v-5.500',bus:'M5 4h14v13H5zM5 11h14M8 17v3M16 17v3M8.500 14h.01M15.500 14h.01',shield:'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z',db:'M4 6c0-4 16-4 16 0s-16 4-16 0v12c0 4 16 4 16 0V6M4 12c0 4 16 4 16 0',down:'M12 4v11M7 11l5 5 5-5M5 20h14',up:'M12 16V5M7 9l5-5 5 5M5 20h14',file:'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6',clock:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 7v5l3 2',key:'M8 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8M12 12h9M18 12v4',box:'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8',mail:'M3 6h18v12H3zM3 7l9 6 9-6',flow:'M4 5h6v5H4zM14 14h6v5h-6zM7 10v6.500h7',hex:'M12 3l8 4.500v9L12 21l-8-4.500v-9z',code:'M8 7l-5 5 5 5M16 7l5 5-5 5',star:'M12 4l2.400 5 5.600.700-4 3.900 1 5.400-5-2.700L7 19l1-5.400-4-3.900 5.600-.700z',search:'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14M16 16l5 5',server:'M4 4h16v6H4zM4 14h16v6H4zM7.500 7h.01M7.500 17h.01',zoom:'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5'};
+const ic=n=>`<svg class="i" viewBox="0 0 24 24"><path d="${IC[n]}"/></svg>`;
+/* Lineage tables. id: [column, lane, name, caption, what it is, code file, state] */
+const N={
+s1:[1,0,'LINZ address export','2.4 million addresses','The full national address list, uploaded as a starting snapshot.','','hand'],
+s2:[1,0,'LINZ weekly changes','added, changed, deleted','Address changes since the last run, fetched from LINZ by the Monday job.','','auto'],
+s3:[1,1,'Stats NZ areas','SA2 2019 boundaries','Suburb-sized areas, fixed in 2019. MBIE reports rents by them.','','hand'],
+s4:[1,1,'Stats NZ local boards','2020 boundaries','Used to split Auckland into its 21 local boards.','','hand'],
+s5:[1,2,'MBIE bond file','quarterly CSV','Rents from new private-sector bonds. The file can only be downloaded in a browser.','','hand'],
+s6:[1,2,'MBIE Market Rent API','waiting for a key','The monthly fetch is built but not live. In trial mode it writes to a folder that the pipeline does not read.','','trial'],
+s7:[1,3,'Schools directory','Ministry of Education','2,579 open and proposed schools.','','hand'],
+s8:[1,3,'Enrolment zones','Ministry of Education','The home zone of every school with an enrolment scheme, as MapInfo polygons.','','hand'],
+s9:[1,4,'Regional timetables','6 GTFS feeds','Public transport timetables from six regional publishers.','','hand'],
+s10:[1,5,'Police crime counts','by month','Counts by 2013 meshblock, offence and month.','','hand'],
+s11:[1,5,'Stats NZ meshblocks','2013 boundaries','The small areas that Police counts are reported by.','','hand'],
+b1:[2,0,'linz_address_snapshot','','Each address export as received.','bronze/linz_addresses.sql'],
+b2:[2,0,'linz_address_changes','','One row per address change.','bronze/linz_changes.sql'],
+b3:[2,1,'statsnz_sa2_2019','','Area boundaries as received.','bronze/statsnz_sa2.sql'],
+b4:[2,1,'statsnz_talb_2020','','Local board and district boundaries as received.','bronze/statsnz_talb.sql'],
+b5:[2,2,'mbie_bond_stats','','Bond rows as published.','bronze/mbie_bonds.sql'],
+b7:[2,3,'moe_schools','','Only the school columns the site uses. No contact people, emails or phone numbers.','bronze/moe_schools.sql'],
+b8:[2,3,'moe_enrolment_zones','','Zone polygons read with GDAL. Only the newest release is kept.','bronze/moe_enrolment_zones.py'],
+b9:[2,4,'gtfs_*','6 tables','Stops, routes, trips, stop times and two calendar tables. Only each feed’s newest release is read.','bronze/gtfs.py'],
+b10:[2,5,'police_victimisations','','Every Police release, as received.','bronze/police_victimisations.sql'],
+b11:[2,5,'statsnz_mb2013','','Meshblock boundaries as received.','bronze/statsnz_mb2013.sql'],
+v1:[3,0,'address','snapshot + changes','The latest event for each address wins, and a delete removes it.','silver/address.sql'],
+v2:[3,1,'sa2_2019','repaired polygons','Empty areas dropped and invalid boundaries repaired. Addresses, area maps, rent and crime all depend on it.','silver/sa2_2019.sql'],
+v3:[3,2,'bond_rent','newest per quarter','Each quarter comes from the file with the newest data. Rows with no known area are dropped.','silver/bond_rent.sql'],
+v4:[3,3,'school','typed','One row per school, from the newest directory.','silver/school.sql'],
+v5:[3,4,'transit_service','typical weekday','Picks a normal Tuesday to Thursday for each feed, avoiding holiday timetables.','silver/transit_service.sql'],
+v6:[3,4,'transit_stop','unique across feeds','Stop IDs are prefixed with their feed, so regions cannot clash.','silver/transit_stop.sql'],
+v7:[3,5,'police_victimisation','2 crime types','Residential burglary, and theft of and from vehicles.','silver/police_victimisation.sql'],
+w1:[4,0,'address_sa2','address → area','An H3 prefilter, then a point-in-polygon test. It takes about 1.5 minutes; the plain spatial join took 2 hours.','silver/address_sa2.sql'],
+w2:[4,1,'sa2_local_board','area → board','Each Auckland area goes to the local board it overlaps most.','silver/sa2_local_board.sql'],
+w3:[4,2,'bond_rent_flat_apartment','1-bedroom fix','Combines 1-bedroom flats and apartments from October 2025, when MBIE’s own 1-bedroom figures become unreliable.','silver/bond_rent_flat_apartment.sql'],
+w4:[4,3,'school_zone','longitude/latitude','Zones converted from the NZ grid and repaired.','silver/school_zone.sql'],
+w5:[4,4,'transit_departure','boardings that day','One row per boarding on the typical weekday.','silver/transit_departure.sql'],
+w6:[4,5,'mb2013_sa2','meshblock → area','A meshblock across two areas goes to the one holding most of its addresses, or most of its land if it has none.','silver/mb2013_sa2.sql'],
+g1:[5,0,'address_app','','Current land addresses with search keys from flatcheck_core, the same code the API uses.','gold/address_app.py'],
+g2:[5,1,'sa2_area_app','','Simplified outlines: a fine one for address maps, a coarse one for the rent map.','gold/sa2_area_app.sql'],
+g3:[5,2,'market_rent_app','','Every quarter since 2020, by area, dwelling type and bedrooms.','gold/market_rent_app.sql'],
+g4:[5,2,'area_rent_app','','This quarter’s median, or the newest from the two years before. Nothing is estimated.','gold/area_rent_app.py'],
+g5:[5,3,'school_app','','Every open or proposed school.','gold/school_app.sql'],
+g6:[5,3,'school_zone_app','','Simplified zones with a bounding box for fast lookup.','gold/school_zone_app.sql'],
+g7:[5,4,'transit_stop_route_app','','Destination and number of departures for each stop, route and direction.','gold/transit_stop_route_app.sql'],
+g8:[5,4,'transit_stop_app','','Only stops where a service can be boarded.','gold/transit_stop_app.sql'],
+g9:[5,5,'area_crime_app','','The latest 12 months by area. The update stops if under 99% of crimes with a known meshblock can be placed.','gold/area_crime_app.sql'],
+p1:[6,0,'addresses','2.4 million rows','Every review attaches to one of these addresses. Addresses that disappear are retired, never deleted.'],
+p2:[6,1,'sa2_areas','area outlines','Drawn on address pages and the rent map.'],
+p3:[6,2,'market_rent','every quarter','MBIE’s published figures. They add detail to the rents taken from area_rent, such as separate figures for flats and apartments, and which bedroom counts to withhold.'],
+p4:[6,2,'area_rent','one figure per area','The rents shown on both address pages and the rent map: one figure for each area and bedroom count, where one exists.'],
+p5:[6,3,'schools','directory','Schools shown for an address.'],
+p6:[6,3,'school_zones','home zones','Finds the school zones an address is in.'],
+p7:[6,4,'transit_stop_routes','services','Destinations and departures at each stop.'],
+p8:[6,4,'transit_stops','stops','Stops near an address.'],
+p9:[6,5,'area_crime','12 months','Burglary and vehicle crime in the address’s area.']};
+const EDGES='s1b1 s2b2 s3b3 s4b4 s5b5 s6b5 s7b7 s8b8 s9b9 s10b10 s11b11 b1v1 b2v1 b3v2 b4w2 b5v3 b7v4 b8w4 b9v5 b9v6 b9w5 b10v7 b11w6 v1w1 v2w1 v2w2 v3w3 v4w4 v5w5 v6w5 v1w6 v2w6 w1w6 v1g1 w1g1 v2g1 v2g2 w2g2 v3g3 w3g3 v2g3 v3g4 w3g4 v2g4 v4g5 w4g6 v4g6 w5g7 g7g8 v6g8 v7g9 w6g9 v2g9 g1p1 g2p2 g3p3 g4p4 g5p5 g6p6 g7p7 g8p8 g9p9'.split(' ').map(e=>e.match(/[a-z]\d+/g));
+const LAYER=[,'Sources','Bronze','Silver','Silver','Gold','Postgres'];
+const of=c=>Object.keys(N).filter(k=>c.includes(N[k][0]));
+/* Everything else on the board. id: {n name, s section, d what it is, w worth knowing, c caption, r related, f code file, st state} */
+const X={
+at:{n:'Auckland',s:'Sources',d:'Auckland Transport’s timetable feed.',r:['s9']},metlink:{n:'Wellington',s:'Sources',d:'Metlink, Greater Wellington’s timetable feed.',r:['s9']},orc:{n:'Otago',s:'Sources',d:'Orbus, Otago Regional Council’s timetable feed.',r:['s9']},boprc:{n:'Bay of Plenty',s:'Sources',d:'BayBus, Bay of Plenty Regional Council’s timetable feed.',r:['s9']},busit:{n:'Waikato',s:'Sources',d:'Busit, Waikato Regional Council’s timetable feed.',r:['s9']},ecan:{n:'Canterbury',s:'Sources',d:'Environment Canterbury’s timetable feed. The only one of the six that needs a key.',r:['s9']},
+browser:{n:'Browser files',s:'By-hand ingestion',c:'no scripted access',st:'hand',d:'Files whose publishers offer no scripted download, such as MBIE’s bond file and the Education Counts files.',r:['s5','s7','s8','upload']},
+exports:{n:'API exports',s:'By-hand ingestion',c:'LINZ, Stats NZ',st:'hand',d:'Large one-off exports from LINZ and Stats NZ, requested with an API key.',r:['s1','s3','s4','s11','upload']},
+unpack:{n:'Unpack files',s:'By-hand ingestion',c:'zip, UTF-16',st:'hand',d:'Unzips the timetables and turns the Police file from UTF-16 into UTF-8, before anything is uploaded.',f:'pipelines/scripts/upload_raw.sh',r:['s9','s10','upload']},
+upload:{n:'Upload files',s:'By-hand ingestion',c:'upload_raw.sh',st:'hand',d:'Copies each download into its own dated folder in the raw volume.',w:'Every source must be there before the first run. A missing one fails the update, so the site never sees its data as removed.',f:'pipelines/scripts/upload_raw.sh',r:['raw']},
+linzf:{n:'LINZ fetch',s:'Ingest',c:'every Monday',st:'auto',d:'Asks LINZ for address changes since the last good fetch, and checks the row count against LINZ’s own.',w:'It retries twice, ten minutes apart.',f:'pipelines/src/fetch/linz_changes.py',r:['s2','raw','jobs']},
+mbief:{n:'MBIE fetch',s:'Ingest',c:'monthly, not live',st:'trial',d:'On the first run of each month, fetches the newest two whole quarters of rent.',w:'It does nothing until the API key is stored. Until mbie_live is turned on, it writes to a trial folder for comparison with the bond file.',f:'pipelines/src/fetch/mbie_market_rent.py',r:['s6','raw','jobs']},
+raw:{n:'Raw volume',s:'Ingest',c:'dated folders',d:'Every source file as downloaded, in a dated folder. Any layer can be rebuilt from it.',f:'pipelines/resources/schemas.yml',r:['upload','linzf','mbief','bronze']},
+readers:{n:'File readers',s:'Ingest',c:'CSV, GeoJSON, GTFS',d:'Streaming tables read CSV and GeoJSON with read_files. Python reads the timetables with Spark and the school zones with GDAL.',r:['raw','bronze','b8','b9']},
+jobs:{n:'Lakeflow Jobs',s:'Orchestrate',c:'Mondays 06:00 NZ',st:'auto',d:'The job flatcheck-refresh runs four tasks: the LINZ and MBIE fetches, then the pipeline, then the export.',w:'The pipeline runs even if a fetch failed, so one source cannot hold up the others.',f:'pipelines/resources/refresh_job.yml',r:['linzf','mbief','ldp','changes']},
+bundle:{n:'Asset Bundle',s:'Orchestrate',c:'deployed as code',d:'The schemas, volumes, pipeline, job and secret scope are all defined in the repo and deployed with one command.',f:'pipelines/databricks.yml',r:['jobs','ldp','core']},
+alerts:{n:'Failure emails',s:'Orchestrate',c:'per fetch and job',st:'auto',d:'Emails whoever deployed the bundle. Each fetch also sends its own alert.',w:'Without that, a failed fetch would go unnoticed, because the job carries on and finishes.',f:'pipelines/resources/refresh_job.yml',r:['jobs','linzf','mbief']},
+ldp:{n:'Lakeflow Declarative Pipeline',s:'Transform',d:'One serverless pipeline, flatcheck-reference, builds all three layers and works out the order itself.',w:'It skips tables whose inputs have not changed, even when the flatcheck_core code behind them has. Those need a full refresh.',f:'pipelines/resources/reference_pipeline.yml',r:['bronze','silver','gold','jobs']},
+core:{n:'flatcheck_core',s:'Transform',d:'A pure Python package used by both the backend and Databricks. It builds the address search keys and picks each area’s rent.',w:'Sharing the code keeps the search keys in gold identical to those the API looks up.',f:'packages/flatcheck_core',r:['g1','g4','bundle']},
+uc:{n:'Unity Catalog',s:'Govern and check',c:'catalog flatcheck',d:'Holds the bronze, silver and gold schemas, plus the raw and exports volumes.',f:'pipelines/resources/schemas.yml',r:['bronze','silver','gold','raw','parquet']},
+expect:{n:'Expectations',s:'Govern and check',c:'warn, drop or stop',d:'Data checks written into the tables. Depending on the rule, a bad row is reported, dropped, or stops the update.',w:'For example, the update stops if too few crimes can be placed in an area, so the site never shows false zeros.',r:['v1','v3','g1','g9','ldp']},
+secrets:{n:'Secret scope',s:'Govern and check',c:'API keys',d:'Holds the LINZ key, and the MBIE key once it is approved. Keys are stored by hand and never enter the repo.',f:'pipelines/resources/secrets.yml',r:['linzf','mbief']},
+delta:{n:'Tables and views',s:'Store and compute',c:'streaming, materialized',d:'Bronze uses mostly streaming tables. Silver and gold are materialized views.',r:['bronze','silver','gold']},
+h3:{n:'Spatial SQL and H3',s:'Store and compute',c:'point in polygon',d:'H3 cells narrow down the candidates, then exact polygon tests place each address and meshblock in an area.',w:'Placing 2.4 million addresses takes about 1.5 minutes, down from 2 hours.',r:['w1','w6','w2']},
+sless:{n:'Serverless',s:'Store and compute',c:'nothing to manage',d:'All compute is serverless, the only kind Free Edition offers.',r:['free','ldp','jobs']},
+bronze:{n:'Bronze',s:'Medallion architecture',d:'Source files as received. 15 tables, 6 of them for timetables.',r:of([2]),kids:of([2])},
+silver:{n:'Silver',s:'Medallion architecture',d:'Clean, typed and joined data. 13 tables, including the ones that place every address and meshblock in an area.',r:of([3,4]),kids:of([3,4])},
+gold:{n:'Gold',s:'Medallion architecture',d:'9 tables, each in the shape of one Postgres table.',r:of([5]),kids:of([5])},
+changes:{n:'Change detection',s:'Export',c:'row hashes',st:'auto',d:'Compares each gold row with what was last exported, so only new, changed and removed rows go out.',w:'A run with full=true exports every row, for a first load or a rebuild.',f:'pipelines/src/export/export_gold.py',r:['gold','parquet']},
+parquet:{n:'Parquet files',s:'Export',c:'exports volume',st:'auto',d:'One folder per export. A full export is about 150 MB; one with no upstream changes is about 36 KB.',f:'pipelines/src/export/export_gold.py',r:['changes','manifest','pull']},
+manifest:{n:'Manifest',s:'Export',c:'written last',st:'auto',d:'Marks an export as complete, so a half-finished one is never picked up.',f:'pipelines/src/export/export_gold.py',r:['parquet','pull']},
+pull:{n:'Download export',s:'Delivery',c:'by script',st:'hand',d:'Copies complete exports from Databricks to our side.',w:'We pull and Databricks never pushes, so the Postgres port stays closed.',f:'pipelines/scripts/download_exports.sh',r:['parquet','manifest','copy']},
+copy:{n:'Copy to server',s:'Delivery',c:'rsync',st:'hand',d:'Sends the chosen export to the production server.',f:'docs/deploy.md',r:['pull','import']},
+import:{n:'Import',s:'Delivery',c:'one transaction',st:'hand',d:'Applies each new export once, oldest first, each in a single Postgres transaction.',w:'It refuses an export that would empty a table, or remove every stop of one timetable, and keeps the current data.',f:'backend/app/tasks/reference_import.py',r:['copy',...of([6])]},
+api:{n:'FastAPI',s:'Postgres and API',c:'serves the site',d:'The website reads these tables only through the API.',r:['search','rentmap','nearby']},
+log:{n:'Import log',s:'Postgres and API',c:'history',d:'The table reference_imports records each export that has been applied, so none is applied twice.',r:['import']},
+search:{n:'Address search',s:'Website',d:'Finds an official address from what someone types.',r:['p1','core']},
+reviews:{n:'Reviews',s:'Website',d:'Every review attaches to an official address.',w:'Reviews and accounts live only in Postgres. Databricks never holds them.',r:['p1']},
+rentmap:{n:'Rent map',s:'Website',d:'Median rent by area and bedroom count, on the home page.',r:['p2','p4','p3','p1']},
+market:{n:'Market rent',s:'Website',d:'What similar homes in the area rent for: the same figures as the rent map.',r:['p4','p3','p2']},
+nearby:{n:'Schools',s:'Website',d:'The school zones an address is in, and nearby schools.',r:['p5','p6']},
+transport:{n:'Public transport',s:'Website',d:'Nearby stops, where their services go and how often they run.',r:['p7','p8']},
+crime:{n:'Area crime',s:'Website',d:'Burglary and vehicle crime in the area over 12 months, compared with other areas in the district.',r:['p9','p2','p4']},
+free:{n:'Free Edition',s:'Services and integrations',c:'US$0',d:'Databricks Free Edition costs nothing. It has a daily compute limit, one active pipeline per type, and restricted internet access.',r:['sless','uc']},
+light:{n:'Lightsail server',s:'Services and integrations',c:'1 GB, runs the site',d:'Runs Postgres, the API and the website in Docker Compose.',w:'A full import uses up its burst CPU and slows the site, so weekly changes suit it much better.',r:['import','api']},
+linzapi:{n:'LINZ Data Service',s:'Services and integrations',c:'live',st:'auto',d:'Serves the weekly address changes, using an API key.',r:['linzf','s2']},
+mbieapi:{n:'MBIE Market Rent API',s:'Services and integrations',c:'waiting for a key',st:'trial',d:'Will replace the by-hand bond file once access is approved and its figures match.',r:['mbief','s6']}};
+for(const k in N){const n=N[k];X[k]={n:n[2],s:LAYER[n[0]],c:n[3],d:n[4],f:n[5]&&'pipelines/src/'+n[5],st:n[6],r:[],lin:1}}
+const via={s1:'exports',s2:'linzf',s3:'exports',s4:'exports',s5:'browser',s6:'mbief',s7:'browser',s8:'browser',s9:'unpack',s10:'unpack',s11:'exports'};
+const site=k=>Object.keys(X).filter(j=>X[j].s=='Website'&&X[j].r.includes(k));
+
+const wide=matchMedia('(min-width:701px)');
+const $=i=>document.getElementById(i),R=document.documentElement,root=document.body,st=$('stage');
+const dot=k=>X[k].st?`<i class="dot ${X[k].st}" title="${{auto:'Automatic',hand:'By hand',trial:'Built, not live'}[X[k].st]}"></i>`:'';
+const tr=k=>X[k].st=='trial'?' trial':'';
+const T=(k,i,x)=>`<button class="t${tr(k)}${x?' x':''}" data-k="${k}">${dot(k)}${ic(i)}<span>${X[k].n}${X[k].c?`<small>${X[k].c}</small>`:''}</span></button>`;
+const P=(k,i)=>`<button class="p${tr(k)}" data-k="${k}">${dot(k)}<span class="ic">${ic(i)}</span><span>${X[k].n}<small>${X[k].c}</small></span></button>`;
+const G=(h,i,cls,b,x)=>`<div class="grp${x?' xg':''}"><h3>${ic(i)}${h}</h3><div class="${cls}">${b}</div></div>`;
+const at=(x,y,w,h)=>`left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
+const Z={src:[25,130,218,510],ext:[278,416,139,224],del:[1083,130,139,224],con:[1257,130,218,510],top:[278,30,944,80],bot:[278,667,944,80],plat:[278,130,944,510]};
+const zb=(id,l)=>`<button class="zm" data-z="${id}" aria-label="Zoom ${l}">${ic('zoom')}</button>`;
+const box=(id,c,h,b,sm)=>`<section class="box ${c}" id="z-${id}" style="${at(...Z[id])}"><div class="hd${sm?' sm':''}">${h}</div>${zb(id,h.toLowerCase())}${b}</section>`;
+const lab=(n,i,d)=>`<div class="lab"><b>${ic(i)}<span>${n}</span></b><span>${d}</span></div>`;
+const B2=(k,i)=>`<button class="bt2" data-k="${k}">${dot(k)}${ic(i)}<span>${X[k].n}</span></button>`;
+const wire=(d,c)=>`<path d="${d}" stroke="${c}" marker-end="url(#a)"/><circle r="4" fill="#17b26a" stroke="#fff" stroke-width="1.500"><animateMotion dur="2.200s" repeatCount="indefinite" path="${d}"/></circle>`;
+const zp='M288 130H1045Q1055 130 1055 140V372Q1055 382 1065 382H1212Q1222 382 1222 392V630Q1222 640 1212 640H454Q444 640 444 630V400Q444 390 434 390H288Q278 390 278 380V140Q278 130 288 130Z';
+const cyl=(k,c)=>`<button class="m" data-k="${k}" style="color:${c}">${X[k].n.toUpperCase()}${ic('db')}<small>${{bronze:'15 tables',silver:'13 tables',gold:'9 tables'}[k]}</small></button>`;
+const arr=`<svg class="ar" viewBox="0 0 90 14" preserveAspectRatio="none"><path d="M6 7H78" stroke="var(--flow)" stroke-width="2.500"/><path d="M76 2l10 5-10 5z" fill="var(--flow)"/></svg>`;
+st.innerHTML=`<svg id="wires" viewBox="0 0 1512 790"><defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="4.500" markerHeight="4.500" orient="auto"><path d="M0 0l8 4-8 4z" fill="context-stroke" stroke="none"/></marker></defs>
+${[['M244 202H276'],['M244 586H276'],['M347 415V392'],['M418 586H442'],['M1152 381V356'],['M1223 242H1255'],['M1366 129V70H1224'],['M347 666V642'],['M750 666V642']].map((w,i)=>wire(w[0],i>6?'#9a783c':'var(--flow)')).join('')}</svg>
+<div id="key"><span><i class="dot auto"></i>Automatic</span><span><i class="dot hand"></i>By hand</span><span><i class="dot trial"></i>Built, not live</span></div>`
++box('src','green','SOURCES',G('Addresses','pin','two',T('s1','pin')+T('s2','clock'))+G('Areas','map','two',T('s3','map')+T('s4','map'))+G('Rent','cash','two',T('s5','file')+T('s6','cash'))+G('Schools','school','two',T('s7','school')+T('s8','map'))+G('Transport','bus','two',T('s9','bus').replace('class="t','class="w t')).replace(/<\/div>$/,`<div class="trio">${['at','metlink','orc','boprc','busit','ecan'].map(k=>T(k,'bus',1)).join('')}</div></div>`)+G('Crime','shield','two',T('s10','shield')+T('s11','map')))
++box('ext','teal','BY-HAND INGESTION',G('Download','down','one',T('browser','down')+T('exports','key'))+G('Upload','up','one',T('unpack','box')+T('upload','up')),1)
++box('del','violet','DELIVERY',G('Pull','down','one',T('pull','down')+T('copy','server'))+G('Load','db','one',T('import','db')))
++box('con','blue','POSTGRES + API',G('Addresses and areas','pin','two',T('p1','pin')+T('p2','map'))+G('Rent','cash','one',T('p3','cash')+T('p4','map'))+G('Schools','school','one',T('p5','school')+T('p6','map'))+G('Transport','bus','one',T('p8','bus')+T('p7','flow'))+G('Crime','shield','two',T('p9','shield'))+G('Server','server','two',T('api','code')+T('log','file',1)))
++`<section class="box band plum" id="z-top" style="${at(...Z.top)}"><div class="bt">${ic('star')}What the website shows</div><div class="bg" style="flex:3">${`<div class="bh">${ic('search')}Find and review</div>`}<div class="r">${B2('search','search')+B2('rentmap','map')+B2('reviews','star')}</div></div><div class="bg" style="flex:4;padding-right:40px"><div class="bh">${ic('pin')}On address pages</div><div class="r">${B2('market','cash')+B2('nearby','school')+B2('transport','bus')+B2('crime','shield')}</div></div>${zb('top','website')}</section>`
++`<section class="box band amber" id="z-bot" style="${at(...Z.bot)}"><div class="bt">${ic('server')}Services and integrations</div><div class="bg" style="flex:1"><div class="bh">${ic('server')}Services</div><div class="r">${B2('free','hex')+B2('light','server')}</div></div><div class="bg" style="flex:1;padding-right:40px"><div class="bh">${ic('key')}Integrations</div><div class="r">${B2('linzapi','pin')+B2('mbieapi','cash')}</div></div>${zb('bot','services')}</section>`
++`<section class="abs" id="z-plat" style="left:0;top:0;width:0;height:0"><svg class="abs" width="1512" height="790" style="pointer-events:none"><path d="${zp}" fill="light-dark(#fffaf8,#14181e)" stroke="#e5352a" stroke-width="2" stroke-dasharray="11 6"/></svg>
+<div class="hd abs" style="left:280px;top:132px;width:773px;margin:0;background:var(--red);font-size:17px;letter-spacing:.02em">${ic('hex')}DATABRICKS PLATFORM FOR FLATCHECK</div><span class="abs" style="left:1018px;top:128px;width:36px;height:36px">${zb('plat','platform')}</span>
+<div class="row col teal" style="${at(288,172,158,209)};border-color:light-dark(#b8dfe2,#36585b)"><div class="colh"><b>${ic('down')}Ingest</b></div><div class="ps">${P('linzf','clock')+P('mbief','cash')+P('raw','box')+P('readers','file')}</div></div>
+<div class="row coral" style="${at(454,172,591,62)}">${lab('Orchestrate','clock','Weekly, as code')}<div class="ps">${P('jobs','clock')+P('bundle','code')+P('alerts','mail')}</div></div>
+<div class="row amber" style="${at(454,240,591,141)};border-color:light-dark(#e2d2b6,#5d4f35)">${lab('Transform','flow','SQL and Python, one shared package')}<div style="flex:1;display:flex;gap:9px;padding:8px">
+<button class="card" data-k="ldp" style="flex:1.900"><b>${ic('flow')}Declarative Pipeline</b><span class="steps">${[['Read','Files as received into bronze'],['Clean','Types, repairs and joins in silver'],['Shape','App-ready rows in gold']].map(x=>`<span><span class="pill">${x[0]}</span><span style="display:block;margin-top:5px">${x[1]}</span></span>`).join('')}</span></button>
+<button class="card" data-k="core" style="flex:1"><b>${ic('box')}flatcheck_core</b><span style="display:block;margin-top:8px;text-align:center">Same Python here and in the API: address keys and rent rules</span></button></div></div>
+<div class="row green" style="${at(454,392,591,74)};border-color:light-dark(#b9e2c8,#35593f)">${lab('Govern and check','shield','Bad data stops here')}<div class="ps">${P('uc','hex')+P('expect','shield')+P('secrets','key')}</div></div>
+<div class="row blue" style="${at(454,472,591,62)};border-color:light-dark(#bccae6,#364560)">${lab('Store and compute','db','')}<div class="ps">${P('delta','db')+P('h3','hex')+P('sless','server')}</div></div>
+<div class="row violet" style="${at(454,540,591,91)};border-color:light-dark(#cbb9e4,#4a3962)">${lab('Medallion','db','37 tables in three layers')}<div class="med">${cyl('bronze','light-dark(#8f5118,#dc9a5c)')+arr+cyl('silver','light-dark(#5c646d,#b4bec8)')+arr+cyl('gold','light-dark(#7d6417,#dcbd55)')}</div></div>
+<div class="row col coral" style="${at(1053,392,160,239)}"><div class="colh"><b>${ic('up')}Export</b><span>Only what changed</span></div><div class="ps">${P('changes','search')+P('parquet','file')+P('manifest','shield')}</div></div></section>`;
+
+/* lineage view */
+const L=$('lin'),H=[['Sources','official open data'],['Bronze','files as received'],['Silver: clean','typed, newest version'],['Silver: joined','matched and combined'],['Gold','rows shaped for the app'],['Postgres','what the API reads']],cc=['','green','amber','violet','violet','amber','blue'];
+L.innerHTML='<div class="z" style="grid-column:2/6"></div><svg aria-hidden="true"></svg><div class="own" style="grid-column:2/6">Databricks</div><div class="own" style="grid-column:6">FlatCheck server</div>'+H.map((x,i)=>`<div class="head" style="grid-area:2/${i+1}"><b>${x[0]}</b>${x[1]}</div>`).join('')+[0,1,2,3,4,5].map(l=>`<div class="rule" style="grid-row:${l+3}"></div>`+[1,2,3,4,5,6].map(c=>`<div class="cell ${cc[c]}" style="grid-area:${l+3}/${c}">`+Object.keys(N).filter(k=>N[k][0]==c&&N[k][1]==l).map(k=>`<button class="t${tr(k)}" data-k="${k}">${dot(k)}<span>${N[k][2]}${N[k][3]?`<small>${N[k][3]}</small>`:''}</span></button>`).join('')+'</div>').join('')).join('');
+const el=k=>L.querySelector(`[data-k="${k}"]`);
+const reach=(k,f,t,s=new Set([k]))=>{for(const e of EDGES)if(e[f]==k&&!s.has(e[t])){s.add(e[t]);reach(e[t],f,t,s)}return s};
+const rect=k=>{const e=el(k);let x=0,y=0,p=e;while(p!=L){x+=p.offsetLeft;y+=p.offsetTop;p=p.offsetParent}return{l:x,r:x+e.offsetWidth,t:y,b:y+e.offsetHeight,m:y+e.offsetHeight/2}};
+let pick=null,view='board',zoom=null,docked=false;
+function lines(){const up=pick&&N[pick]&&reach(pick,1,0),dn=up&&reach(pick,0,1),q={};for(const k in N)q[k]=rect(k);
+const P=EDGES.map(([a,b])=>{const A=q[a],C=q[b],same=N[a][0]==N[b][0],on=up&&((up.has(a)&&up.has(b))||(dn.has(a)&&dn.has(b)));
+/* a line that skips a column runs through a gap between that column's boxes */
+const mid=Object.keys(N).filter(k=>N[k][0]>N[a][0]&&N[k][0]<N[b][0]).map(k=>[q[k].t-3,q[k].b+3]),free=y=>!mid.some(m=>y>m[0]&&y<m[1]);
+const y=[A.m,C.m,...mid.flat().sort((m,n)=>Math.abs(m-A.m)-Math.abs(n-A.m))].find(free)??A.m,u=A.r,v=C.l;
+const d=same?`M${u} ${A.m}C${u+20} ${A.m} ${C.r+20} ${C.m} ${C.r} ${C.m}`:mid.length?`M${u} ${A.m}C${u+14} ${A.m} ${u+6} ${y} ${u+20} ${y}L${v-20} ${y}C${v-6} ${y} ${v-14} ${C.m} ${v} ${C.m}`:`M${u} ${A.m}C${u+22} ${A.m} ${v-22} ${C.m} ${v} ${C.m}`;
+return[on,`<path d="${d}" class="${a=='s6'?'trial ':''}${up?(on?'on':'off'):''}"/>`]});
+L.querySelector('svg').innerHTML=P.sort((a,b)=>!!a[0]-!!b[0]).map(x=>x[1]).join('');
+for(const k in N)el(k).classList.toggle('off',!!up&&!up.has(k)&&!dn.has(k))}
+
+function rel(k){const s=new Set(X[k].r);if(N[k])for(const [a,b] of EDGES){if(a==k)s.add(b);if(b==k)s.add(a)}return s}
+function boardRel(k){if(!N[k])return rel(k);const s=new Set([...reach(k,1,0),...reach(k,0,1)]);for(const j of [...s]){const c=N[j][0];if(c>1&&c<6)s.add([,,'bronze','silver','silver','gold'][c]);if(via[j])s.add(via[j]);if(c==6)site(j).forEach(x=>s.add(x))}return s}
+function paint(){const s=pick?(view=='lineage'&&N[pick]?new Set([...reach(pick,1,0),...reach(pick,0,1)]):boardRel(pick)):new Set;
+document.querySelectorAll('[data-k]').forEach(e=>{e.classList.toggle('pick',e.dataset.k==pick);e.classList.toggle('rel',s.has(e.dataset.k)&&e.dataset.k!=pick)});
+if(view=='lineage')lines();panel()}
+function panel(){const x=X[pick];root.classList.toggle('open',!!x);root.classList.toggle('dock',wide.matches&&(docked||!!zoom));
+$('sec').textContent=x?x.s:'Details';$('ttl').textContent=x?x.n:'';$('sub').textContent=x&&x.c||'';
+const chips=a=>`<div class="chips">${a.map(k=>`<button data-go="${k}">${X[k].n}</button>`).join('')}</div>`,h=(t,b)=>b?`<h4>${t}</h4>${b}`:'';
+if(!x){$('body').innerHTML='<div id="empty">Select any box to see its details here.</div>';return}
+const par=N[pick]?EDGES.filter(e=>e[1]==pick).map(e=>e[0]):[],kid=N[pick]?EDGES.filter(e=>e[0]==pick).map(e=>e[1]):[],shown=pick[0]=='p'&&N[pick]?site(pick):[];
+$('body').innerHTML=h('What it is',`<p>${x.d}</p>`)+h('Worth knowing',x.w&&`<p>${x.w}</p>`)+h('How it runs',x.st&&`<p>${{auto:'Automatic',hand:'By hand',trial:'Built, but not live yet'}[x.st]}</p>`)+h('Arrives by',via[pick]&&chips([via[pick]]))+h('Reads from',par.length&&chips(par))+h('Feeds',kid.length&&chips(kid))+h('Shown on the website as',shown.length&&chips(shown))+h('Tables',x.kids&&chips(x.kids))+h('Related',!x.kids&&x.r.length&&chips(x.r))+h('Code',x.f&&`<code>${x.f}</code>`)
++((N[pick]||x.kids)&&view=='board'?'<button class="go" id="trace">Open in lineage view</button>':'')}
+function fit(){const m=$('main'),W=m.clientWidth,Hh=m.clientHeight,lin=view=='lineage',pad=lin||zoom?16:4;let s,x,y,w,h;
+if(lin){w=L.offsetWidth;h=L.offsetHeight;s=Math.min((W-2*pad)/w,(Hh-2*pad)/h,1.300);s=Math.max(s,.72);x=pad;y=pad}
+else if(zoom){const z=Z[zoom];w=z[2];h=z[3];s=Math.min((W-40)/w,(Hh-80)/h,2.600);s=Math.max(s,.6);x=20-z[0]*s;y=64-z[1]*s;const e=Math.max(0,(W-40-w*s)/2);$('size').style.width=Math.max(W-1,w*s+40)+'px';$('size').style.height=h*s+80+'px';st.style.transform=`translate(${x+e}px,${y}px) scale(${s})`;return}
+else{w=1512;h=790;s=Math.max(Math.min(W/w,Hh/h),.62);x=0;y=0}
+$('size').style.width=w*s+2*x+'px';$('size').style.height=h*s+2*y+'px';(lin?L:st).style.transform=`translate(${x}px,${y}px) scale(${s})`}
+function sync(){root.classList.toggle('lineage',view=='lineage');root.classList.toggle('zoomed',!!zoom);
+st.querySelectorAll(':scope>.z').forEach(e=>e.classList.remove('z'));if(zoom)$('z-'+zoom).classList.add('z');
+$('vb').setAttribute('aria-pressed',view=='board');$('vl').setAttribute('aria-pressed',view=='lineage');paint();fit();
+const name=pick||(view=='lineage'?'lineage':'');try{history.replaceState(null,'',name?'#'+name:location.pathname+location.search)}catch{}}
+const save=(k,v)=>{try{localStorage.setItem('fc-'+k,v)}catch{}},load=k=>{try{return localStorage.getItem('fc-'+k)}catch{return null}};
+function detail(d){root.classList.toggle('det',d);$('ds').setAttribute('aria-pressed',!d);$('dd').setAttribute('aria-pressed',d);save('det',d?1:'')}
+function go(k){/* a table with no box on the board opens in lineage */
+if(view=='lineage'&&!N[k])view='board';else if(view=='board'&&N[k]&&!st.querySelector(`[data-k="${k}"]`))view='lineage';
+if(view=='lineage')zoom=null;
+if(zoom&&!$('z-'+zoom).querySelector(`[data-k="${k}"]`))zoom=null;pick=k;sync()}
+const close=()=>{if(pick)pick=null;else if(zoom)zoom=null;else docked=false;sync()};
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]'),k=e.target.closest('[data-k]'),z=e.target.closest('[data-z]');
+if(g)go(g.dataset.go);else if(z){zoom=zoom==z.dataset.z?null:z.dataset.z;pick=null;sync()}else if(k){pick=pick==k.dataset.k?null:k.dataset.k;sync()}else if(e.target.id=='trace'){const p=pick;view='lineage';zoom=null;pick=N[p]?p:null;sync()}});
+$('scrim').onclick=$('cls').onclick=close;wide.onchange=()=>sync();
+$('back').onclick=()=>{zoom=null;pick=null;sync()};
+$('dockb').onclick=()=>{docked=!docked;sync()};
+$('vb').onclick=()=>{view='board';sync()};$('vl').onclick=()=>{view='lineage';zoom=null;if(!N[pick])pick=null;sync()};
+$('ds').onclick=()=>detail(false);$('dd').onclick=()=>detail(true);
+$('hl').onclick=()=>{const o=root.classList.toggle('nodots');$('hl').setAttribute('aria-pressed',!o)};
+$('th').onclick=()=>{const d=R.dataset.theme?R.dataset.theme=='dark':matchMedia('(prefers-color-scheme:dark)').matches;R.dataset.theme=d?'light':'dark';save('theme',R.dataset.theme)};
+addEventListener('keydown',e=>{if(e.key=='Escape')close()});
+const open=()=>{const h=location.hash.slice(1);if(h=='lineage')view='lineage';else if(X[h]){go(h);return}sync()};
+addEventListener('hashchange',open);
+if(load('theme'))R.dataset.theme=load('theme');detail(!!load('det'));open();
+const ro=new ResizeObserver(fit);ro.observe($('main'));
+}</script></body></html>
